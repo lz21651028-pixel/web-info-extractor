@@ -26,7 +26,7 @@ def test_cli_prints_exact_title_count_and_link_order(
     response: requests.Response,
 ) -> None:
     response._content = (
-        '<title> 测试 &amp; Links </title>'
+        "<title> 测试 &amp; Links </title>"
         '<a href="/b">B</a><a href="/a">A</a><a href="/b">B again</a>'
     ).encode("utf-8")
     monkeypatch.setattr(sys, "argv", ["web-info-extractor", "https://example.test/"])

@@ -20,7 +20,9 @@ def test_normal_page_extracts_trimmed_title_and_absolute_links() -> None:
     assert page.link_count == 2
 
 
-@pytest.mark.parametrize("html", ["<p>No title</p>", "<title></title>", "<title> \n </title>"])
+@pytest.mark.parametrize(
+    "html", ["<p>No title</p>", "<title></title>", "<title> \n </title>"]
+)
 def test_absent_or_empty_title_returns_empty_string(html: str) -> None:
     assert parse_html(html, "https://example.test/").title == ""
 
