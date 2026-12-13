@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from web-info-extractor!")
+"""Extract web page titles and unique HTTP(S) links."""
