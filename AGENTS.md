@@ -24,9 +24,10 @@ from HTTP requests, use a request timeout, and report fetching failures clearly.
 ## Development behavior
 - Work only in this independent repository. Do not read or reuse old HW3 files.
 - Implement only the requested scope; do not invent results or suppress errors.
-- Follow the six requested stages and commit immediately after each stage.
-- Keep temporary files out of Git. Work locally; do not push, create a PR, or
-  write a course report.
+- Preserve the completed six-stage HW3 history. Commit subsequent work when
+  its changes have been reviewed and verified.
+- Keep temporary files out of Git. Push project changes only when authorized;
+  submit course reports through a separate course repository when authorized.
 - Record actual validation results and disclose any failed or unperformed check.
 
 ## Implemented structure
@@ -34,11 +35,15 @@ from HTTP requests, use a request timeout, and report fetching failures clearly.
 .
 |-- .gitignore                  # virtual environments, caches, build output
 |-- .pre-commit-config.yaml     # repository-local Ruff checks
+|-- .dockerignore               # excludes local environments and caches
+|-- .github/workflows/ci.yml    # test, lint, package and container build
 |-- .python-version             # Python 3.12
 |-- AGENTS.md                   # development instructions
+|-- Dockerfile                  # reproducible Linux test container
 |-- README.md                   # usage and behavior
 |-- pyproject.toml              # metadata, dependencies, entry point, checks
 |-- uv.lock                     # resolved dependency versions
+|-- scripts/verify_wheel.py     # independent installation smoke check
 |-- src/web_info_extractor/
 |   |-- __init__.py             # package description
 |   |-- core.py                 # PageInfo, FetchError, parse_html, WebInfoExtractor
@@ -74,7 +79,7 @@ uv run pre-commit run --all-files
 Ruff uses an 88-character line length and lint rules E4, E7, E9, and F. To fix
 formatting, run `uv run ruff format .`, then repeat checks and tests.
 Install the Git hook once per checkout with `uv run pre-commit install`.
-Both local hooks invoke the locked project tools through `uv`; `uv` must be on
+Both local hooks invoke the project tools through `uv`; `uv` must be on
 PATH. They run on every commit, including documentation-only commits, and check
 the whole repository without editing files.
 
@@ -86,3 +91,19 @@ the whole repository without editing files.
 5. Commit the completed stage normally and allow the installed hooks to run.
    Do not bypass hooks, rewrite the six stages, or push without user approval.
 6. Verify the commit with `git log -1 --oneline` and leave a clean working tree.
+
+## Build and CI
+Run `uv build` and validate the wheel in a separate environment outside this
+checkout using `scripts/verify_wheel.py`. Keep generated packages out of Git.
+The Dockerfile installs the locked runtime and development dependencies and
+starts the full offline pytest suite by default. On a machine with Docker, run:
+
+```text
+docker build -t web-info-extractor:0.1.0 .
+docker images web-info-extractor
+docker run --rm web-info-extractor:0.1.0
+```
+
+The GitHub Actions workflow also runs these commands and tests the container
+without network access. Verify a successful workflow and the two Python
+package artifacts before recording remote results.

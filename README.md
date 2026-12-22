@@ -8,7 +8,7 @@
 需要 Python 3.12+ 和 `uv`。在项目根目录恢复锁定的运行及开发依赖：
 
 ```text
-uv sync
+uv sync --locked
 ```
 
 运行入口：
@@ -71,3 +71,59 @@ Ruff 行宽为 88，启用 E4、E7、E9、F 规则。两个本地 pre-commit hoo
 - `tests/conftest.py`：模拟 HTTP 响应和真实请求拦截。
 - `tests/test_core.py`、`tests/test_cli.py`：核心行为与命令入口测试。
 - `AGENTS.md`：项目开发约定和验证流程。
+
+## 构建与独立安装
+
+在仓库根目录运行 `uv build`。`uv_build` 先生成源码分发包
+`dist/web_info_extractor-0.1.0.tar.gz`，再从中构建
+`dist/web_info_extractor-0.1.0-py3-none-any.whl`。构建目录不提交到 Git。
+
+用新目录验证分发包。以下 PowerShell 命令从仓库根目录开始，在上一级运行验证。
+脚本会检查导入路径是否属于新环境，再用固定 HTML 核对标题、链接顺序、相对地址和去重。
+安装依赖时需要联网，解析验证本身不联网。
+
+```powershell
+uv build
+Set-Location ..
+uv venv --python 3.12 wheel-check
+uv pip install --python wheel-check\Scripts\python.exe web-info-extractor\dist\web_info_extractor-0.1.0-py3-none-any.whl
+.\wheel-check\Scripts\python.exe -I web-info-extractor\scripts\verify_wheel.py
+Set-Location web-info-extractor
+```
+
+Linux 上将 `Scripts\python.exe` 换成 `bin/python`，路径分隔符改用 `/`。
+验证成功时第二行应为
+
+```text
+PageInfo(title='Lab & Notes', links=('https://example.test/a', 'https://example.test/day/b'))
+```
+
+## 用 Docker 复现测试
+
+在装有可用 Linux 容器引擎的电脑上，从仓库根目录执行
+
+```sh
+docker build -t web-info-extractor:0.1.0 .
+docker images web-info-extractor
+docker run --rm web-info-extractor:0.1.0
+```
+
+[Dockerfile](Dockerfile) 使用 Python 3.12 slim 和固定版本的 uv。先安装锁文件中的
+第三方包与开发依赖，再复制源码、安装项目，最后加入全部测试。
+[.dockerignore](.dockerignore) 限制构建上下文，排除宿主机虚拟环境、版本库和缓存。
+默认运行 `uv run --no-sync pytest -q`，失败时容器返回非零状态。
+可额外执行 `docker run --rm --network none web-info-extractor:0.1.0` 检查离线行为。
+
+| 交付目的 | 选择 | 接收方还需准备什么 |
+| --- | --- | --- |
+| 在自己的程序中导入解析函数，或安装命令行入口 | Wheel | 兼容的 Python 和安装器，按元数据安装运行依赖 |
+| 审阅或重新构建分发包 | sdist | Python、构建后端和构建所需的依赖 |
+| 在同一 Linux 用户空间复现测试 | 本项目的 Docker 镜像 | 兼容平台的容器引擎。镜像已带解释器、锁定依赖及测试，共享宿主内核 |
+
+## 持续集成
+
+[CI 工作流](.github/workflows/ci.yml) 在 push 和 pull_request 事件触发。
+GitHub 托管的 Ubuntu Runner 恢复锁定环境，执行 pytest 与分支覆盖率统计、
+Ruff Lint 和 Format，构建两种 Python 分发包并在新环境验证 Wheel。
+随后构建镜像、断网运行测试容器。成功时可在对应运行页面的 Artifacts 区域
+下载 `web-info-extractor-dist`，其中应含 Wheel 与 sdist。工作流不发布镜像或上传到 PyPI。

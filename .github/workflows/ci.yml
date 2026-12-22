@@ -1,0 +1,46 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: false
+      - run: uv python install 3.12
+      - run: uv sync --locked --group dev
+      - run: uv run --no-sync pytest -q --cov=web_info_extractor --cov-branch --cov-report=term-missing
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv build
+      - name: Install and check the wheel outside the checkout
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/check"
+          uv pip install --python "$RUNNER_TEMP/check/bin/python" dist/*.whl
+          cd "$RUNNER_TEMP"
+          check/bin/python -I "$GITHUB_WORKSPACE/scripts/verify_wheel.py"
+      - name: Build and inspect the Docker image
+        run: |
+          docker build -t web-info-extractor:0.1.0 .
+          docker images web-info-extractor
+      - name: Run the default container test command
+        run: docker run --rm web-info-extractor:0.1.0
+      - name: Verify container tests without network access
+        run: docker run --rm --network none web-info-extractor:0.1.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-info-extractor-dist
+          if-no-files-found: error
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
